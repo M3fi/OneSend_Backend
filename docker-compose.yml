@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: omnichannel-app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - CLOUDINARY_URL=${CLOUDINARY_URL}
+      - CAMPAIGN_BATCH_SIZE=${CAMPAIGN_BATCH_SIZE}
+      - CAMPAIGN_DELAY_MS=${CAMPAIGN_DELAY_MS}
+      - CRON_SECRET=${CRON_SECRET}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+      - NODE_ENV=${NODE_ENV}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - SMTP_FROM=${SMTP_FROM}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+    depends_on:
+      - db
+
+  db:
+    image: postgres:15
+    container_name: omnichannel-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: adminpassword
+      POSTGRES_DB: omnichannel
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  cron:
+    image: alpine
+    container_name: omnichannel-cron
+    restart: always
+    command: >
+      sh -c "while true; do
+        wget -q -O- --header='X-Cron-Secret: ${CRON_SECRET}'
+          http://app:3000/api/internal/process-scheduled-campaigns;
+        sleep 60;
+      done"
+    depends_on:
+      - app
+    environment:
+      - CRON_SECRET=${CRON_SECRET}
+
+volumes:
+  postgres_data:

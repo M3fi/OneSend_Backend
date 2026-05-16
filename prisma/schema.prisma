@@ -1,0 +1,149 @@
+// Omnichannel Messaging System - Prisma Schema
+// MySQL database with full relations
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// USER MODEL
+// ==========================================
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("user") // user, admin
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  contacts Contact[]
+  messages Message[]
+  bulkCampaigns BulkCampaign[]
+
+  @@map("users")
+}
+
+// ==========================================
+// CONTACT MODEL
+// ==========================================
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  telegram  String?  // Telegram username or chat_id
+  notes     String?  
+  tags      String?  // JSON array stored as string
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([userId])
+  @@index([email])
+  @@map("contacts")
+}
+
+// ==========================================
+// CHANNEL MODEL
+// ==========================================
+model Channel {
+  id          String   @id @default(cuid())
+  name        String   @unique // email, telegram, sms, whatsapp
+  label       String   // Display name
+  description String?
+  enabled     Boolean  @default(true)
+  config      String?  // JSON configuration
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  messages Message[]
+
+  @@map("channels")
+}
+
+// ==========================================
+// MESSAGE MODEL
+// ==========================================
+model Message {
+  id        String   @id @default(cuid())
+  content   String   
+  direction String   // inbound, outbound
+  status    String   @default("pending") // pending, sending, sent, delivered, failed, read
+  channelId String   @map("channel_id")
+  contactId String   @map("contact_id")
+  userId    String   @map("user_id")
+  metadata  String?   // JSON for channel-specific data
+  errorMsg  String?   // Error message if failed
+  sentAt    DateTime? @map("sent_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  channel Channel @relation(fields: [channelId], references: [id])
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([contactId, createdAt])
+  @@index([channelId])
+  @@index([status])
+  @@map("messages")
+}
+
+// ==========================================
+// BULK CAMPAIGN MODEL
+// ==========================================
+model BulkCampaign {
+  id            String    @id @default(cuid())
+  name          String
+  status        String    @default("draft") // draft | scheduled | running | completed | failed | paused
+  scheduledAt   DateTime? @map("scheduled_at")
+  startedAt     DateTime? @map("started_at")
+  completedAt   DateTime? @map("completed_at")
+  totalRows     Int       @default(0) @map("total_rows")
+  processedRows Int       @default(0) @map("processed_rows")
+  successRows   Int       @default(0) @map("success_rows")
+  failedRows    Int       @default(0) @map("failed_rows")
+  userId        String    @map("user_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  user  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rows  BulkCampaignRow[]
+
+  @@index([userId, status])
+  @@index([scheduledAt])
+  @@map("bulk_campaigns")
+}
+
+// ==========================================
+// BULK CAMPAIGN ROW MODEL
+// ==========================================
+model BulkCampaignRow {
+  id             String    @id @default(cuid())
+  campaignId     String    @map("campaign_id")
+  recipientEmail String?   @map("recipient_email")
+  recipientPhone String?   @map("recipient_phone")
+  subject        String?
+  body           String
+  attachmentUrl  String?   @map("attachment_url")
+  channelName    String    @map("channel_name") // email | sms | telegram
+  status         String    @default("pending") // pending | sent | failed | skipped
+  errorMsg       String?   @map("error_msg")
+  messageId      String?   @map("message_id")
+  processedAt    DateTime? @map("processed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  campaign BulkCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, status])
+  @@map("bulk_campaign_rows")
+}
