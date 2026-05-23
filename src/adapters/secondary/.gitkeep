@@ -1,0 +1,9 @@
+// Secondary (Driven) Adapters
+// These adapters are called by the application to interact with external systems
+// Examples: Email providers, SMS gateways, push notification services
+
+// Currently, channel adapters are located in infrastructure/services/channels
+// and are accessed through the ChannelFactory
+
+// This folder is reserved for future external service adapters
+// that may need more explicit separation from infrastructure layer
